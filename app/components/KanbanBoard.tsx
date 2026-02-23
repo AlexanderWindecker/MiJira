@@ -101,18 +101,23 @@ export default function KanbanBoard() {
                             textTransform: 'uppercase',
                             letterSpacing: '1px'
                         }}>
-                            {column} {issues.filter(i => i.status === column && i.type !== 'Test Set' && i.type !== 'Test Execution').length}
+                            {column} {issues.filter(i => {
+                                if (i.parentId) return false;
+                                if (['Test Set', 'Test Execution', 'Precondition', 'Test'].includes(i.type)) return false;
+                                if (column === 'To Do') return i.status === 'To Do' && i.type !== 'Bug';
+                                if (column === 'Open Bugs') return i.status === 'Open Bugs' || (i.type === 'Bug' && (i.status === 'NEW' || i.status === 'To Do'));
+                                return i.status === column;
+                            }).length}
                         </h3>
 
                         <div style={{ padding: '8px', flex: 1, overflowY: 'auto' }}>
-                            {issues.filter(i =>
-                                i.status === column &&
-                                i.type !== 'Test' &&
-                                i.type !== 'Test Set' &&
-                                i.type !== 'Test Execution' &&
-                                i.type !== 'Precondition' &&
-                                !i.parentId
-                            ).map(issue => (
+                            {issues.filter(i => {
+                                if (i.parentId) return false;
+                                if (['Test Set', 'Test Execution', 'Precondition', 'Test'].includes(i.type)) return false;
+                                if (column === 'To Do') return i.status === 'To Do' && i.type !== 'Bug';
+                                if (column === 'Open Bugs') return i.status === 'Open Bugs' || (i.type === 'Bug' && (i.status === 'NEW' || i.status === 'To Do'));
+                                return i.status === column;
+                            }).map(issue => (
                                 <div
                                     key={issue.id}
                                     draggable

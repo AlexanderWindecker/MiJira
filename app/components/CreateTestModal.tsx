@@ -29,7 +29,7 @@ export default function CreateTestModal({ onClose, parentIssueKey, initialLinked
             type: 'Test',
             title: summary,
             description: description,
-            status: 'To Do',
+            status: 'IN PROGRESS',
             priority: 'Medium',
             assignee: assignee,
             sprint: sprint,
@@ -63,7 +63,7 @@ export default function CreateTestModal({ onClose, parentIssueKey, initialLinked
         <div className="modal-overlay" style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
             backgroundColor: 'rgba(9, 30, 66, 0.54)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', zIndex: 1100,
+            alignItems: 'center', justifyContent: 'center', zIndex: 3000,
             backdropFilter: 'blur(2px)'
         }}>
             <div className="modal-content fade-in" style={{

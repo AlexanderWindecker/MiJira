@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useJira, Issue, IssueStatus, IssueType } from '../context/JiraContext';
-import { X, Crown, Star, Book, Bug, Calendar, User, AlignLeft, BarChart2, Shield, ChevronDown, Plus, Microscope, Bookmark, Zap, FlaskConical, Trash2, MoreHorizontal } from 'lucide-react';
+import { X, Crown, Star, Book, Bug, Calendar, User, AlignLeft, BarChart2, Shield, ChevronDown, Plus, Microscope, Bookmark, Zap, FlaskConical, Trash2, MoreHorizontal, HelpCircle, Play, ArrowUp, Paperclip, MessageSquare, Pencil, PlusCircle, Equal, ChevronsUp, ChevronsDown } from 'lucide-react';
 import CreateTestModal from './CreateTestModal';
 import CreateExecutionModal from './CreateExecutionModal';
 import IssueModal from './IssueModal';
@@ -15,11 +15,24 @@ interface IssueDetailModalProps {
     isFullPage?: boolean;
 }
 
+const LadybugIcon = ({ size = 16, color = "#ff5630" }: { size?: number, color?: string }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="14" r="8" fill={color} />
+        <path d="M12 6V22" stroke="black" strokeWidth="0.5" />
+        <circle cx="9" cy="11" r="1.2" fill="black" />
+        <circle cx="15" cy="11" r="1.2" fill="black" />
+        <circle cx="8" cy="16" r="1.2" fill="black" />
+        <circle cx="16" cy="16" r="1.2" fill="black" />
+        <circle cx="12" cy="19" r="1.2" fill="black" />
+        <path d="M12 7C14.2091 7 16 5.20914 16 3C16 0.79086 14.2091 -1 12 -1C9.79086 -1 8 0.79086 8 3C8 5.20914 9.79086 7 12 7Z" fill="black" />
+    </svg>
+);
+
 const TYPE_ICONS: Record<IssueType, React.ReactNode> = {
     Epic: <Crown size={16} color="#6554c0" fill="#6554c0" />,
     Feature: <Star size={16} color="#36b37e" fill="#36b37e" />,
     Story: <Book size={16} color="#0052cc" />,
-    Bug: <Bug size={16} color="#ff5630" fill="#ff5630" />,
+    Bug: <LadybugIcon size={16} />,
     Test: <Microscope size={16} color="#4bbf73" fill="#4bbf73" />,
     'Test Set': <Bookmark size={16} color="#6554c0" fill="#6554c0" />,
     'Test Execution': <Zap size={16} color="#ffab00" fill="#ffab00" />,
@@ -27,6 +40,14 @@ const TYPE_ICONS: Record<IssueType, React.ReactNode> = {
 };
 
 const PRIORITY_OPTIONS = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+
+const PRIORITY_ICONS: Record<string, React.ReactNode> = {
+    'Highest': <ChevronsUp size={14} color="#ff5630" />,
+    'High': <ArrowUp size={14} color="#ff5630" />,
+    'Medium': <Equal size={14} color="#ffab00" />,
+    'Low': <ArrowUp size={14} color="#4c9aff" style={{ transform: 'rotate(180deg)' }} />,
+    'Lowest': <ChevronsDown size={14} color="#4c9aff" />
+};
 
 // Workflow Transitions Configuration
 const WORKFLOW_TRANSITIONS: Record<string, { label: string, to: IssueStatus }[]> = {
@@ -39,11 +60,15 @@ const WORKFLOW_TRANSITIONS: Record<string, { label: string, to: IssueStatus }[]>
     'QA APPROVED': [{ label: 'released', to: 'FINALIZADA' }, { label: 'back', to: 'IN TEST' }],
     'FINALIZADA': [{ label: 'back', to: 'QA APPROVED' }],
     // Default transitions for other statuses or if status not in map
-    'To Do': [{ label: 'Start Progress', to: 'In Progress' }],
-    'In Progress': [{ label: 'Resolve', to: 'Resolved' }, { label: 'Stop Progress', to: 'To Do' }],
+    'To Do': [{ label: 'Start Progress', to: 'In Progress' }, { label: 'Set Ready', to: 'Ready' }],
+    'In Progress': [{ label: 'Resolve', to: 'Resolved' }, { label: 'Stop Progress', to: 'To Do' }, { label: 'Mark Ready', to: 'Ready' }],
+    'Ready': [{ label: 'Execute', to: 'In Progress' }, { label: 'Back to Todo', to: 'To Do' }],
     'Resolved': [{ label: 'Verify', to: 'Verified' }, { label: 'Reopen', to: 'In Progress' }],
     'Verified': [{ label: 'Close', to: 'Closed' }, { label: 'Reopen', to: 'In Progress' }],
-    'Closed': [{ label: 'Reopen', to: 'In Progress' }]
+    'Closed': [{ label: 'Reopen', to: 'In Progress' }],
+    'IN PROGRESS': [{ label: 'Executed', to: 'ALL DONE' }, { label: 'Done', to: 'READY' }],
+    'ALL DONE': [{ label: 'Re-open', to: 'IN PROGRESS' }],
+    'READY': [{ label: 'Re-open', to: 'IN PROGRESS' }]
 };
 
 const getStatusColor = (status: string) => {
@@ -51,7 +76,7 @@ const getStatusColor = (status: string) => {
         case 'BACKLOG': return '#42526e';
         case 'REFINEMENT': return '#42526e';
         case 'TAREAS POR HACER': return '#dfe1e6';
-        case 'EN CURSO': return '#0052cc';
+        case 'EN CURSO': return '#4c9aff';
         case 'READY FOR QA': return '#4c9aff';
         case 'IN TEST': return '#4c9aff';
         case 'QA APPROVED': return '#36b37e';
@@ -59,6 +84,10 @@ const getStatusColor = (status: string) => {
         case 'To Do': return '#dfe1e6';
         case 'In Progress': return '#0052cc';
         case 'Done': return '#36b37e';
+        case 'NEW': return '#dfe1e6';
+        case 'IN PROGRESS': return '#0052cc';
+        case 'ALL DONE': return '#36b37e';
+        case 'READY': return '#36b37e';
         default: return '#dfe1e6';
     }
 };
@@ -67,17 +96,104 @@ const getStatusTextColor = (status: string) => {
     switch (status) {
         case 'TAREAS POR HACER':
         case 'To Do':
+        case 'NEW':
+        case 'EN CURSO':
+        case 'READY FOR QA':
+        case 'IN TEST':
             return '#172b4d';
+        case 'IN PROGRESS':
+        case 'ALL DONE':
+        case 'READY':
+            return 'white';
         default:
             return 'white';
     }
 };
 
+const renderJiraText = (text: string) => {
+    if (!text) return null;
+
+    const lines = text.split('\n');
+    const result: React.ReactNode[] = [];
+    let currentTable: string[][] = [];
+    let inTable = false;
+
+    lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('||') || trimmed.startsWith('|')) {
+            inTable = true;
+            const isHeaderRow = trimmed.startsWith('||');
+            const row = trimmed.split(isHeaderRow ? '||' : '|').filter(cell => cell.trim() !== '' || line.includes('| |'));
+            currentTable.push(row);
+        } else {
+            if (inTable && currentTable.length > 0) {
+                result.push(
+                    <div key={`table-${idx}`} style={{ overflowX: 'auto', marginBottom: '16px', marginTop: '8px' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #dfe1e6', fontSize: '13px' }}>
+                            <tbody>
+                                {currentTable.map((row, ridx) => (
+                                    <tr key={ridx} style={{ borderBottom: '1px solid #dfe1e6' }}>
+                                        {row.map((cell, cidx) => (
+                                            <td key={cidx} style={{
+                                                padding: '8px 12px',
+                                                borderRight: '1px solid #dfe1e6',
+                                                backgroundColor: ridx === 0 ? '#f4f5f7' : 'white',
+                                                fontWeight: ridx === 0 ? '700' : 'normal',
+                                                color: ridx === 0 ? '#6b778c' : '#172b4d'
+                                            }}>
+                                                {cell}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                );
+                currentTable = [];
+                inTable = false;
+            }
+            if (trimmed !== '') {
+                result.push(<div key={idx} style={{ marginBottom: '8px' }}>{line}</div>);
+            }
+        }
+    });
+
+    if (inTable && currentTable.length > 0) {
+        result.push(
+            <div key="last-table" style={{ overflowX: 'auto', marginBottom: '16px', marginTop: '8px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #dfe1e6', fontSize: '13px' }}>
+                    <tbody>
+                        {currentTable.map((row, ridx) => (
+                            <tr key={ridx} style={{ borderBottom: '1px solid #dfe1e6' }}>
+                                {row.map((cell, cidx) => (
+                                    <td key={cidx} style={{
+                                        padding: '8px 12px',
+                                        borderRight: '1px solid #dfe1e6',
+                                        backgroundColor: ridx === 0 ? '#f4f5f7' : 'white',
+                                        fontWeight: ridx === 0 ? '700' : 'normal',
+                                        color: ridx === 0 ? '#6b778c' : '#172b4d'
+                                    }}>
+                                        {cell}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        );
+    }
+
+    return result;
+};
+
 export default function IssueDetailModal({ issue, onClose, isFullPage = false }: IssueDetailModalProps) {
-    const { updateIssue, users, issues, linkIssue, unlinkIssue, deleteIssue, addIssue, executions, recordExecution } = useJira();
+    const { updateIssue, users, issues, linkIssue, unlinkIssue, deleteIssue, addIssue, executions, recordExecution, updateTestResult } = useJira();
     const [showTestDropdown, setShowTestDropdown] = useState(false);
+    const [linkSearchTerm, setLinkSearchTerm] = useState('');
+    const [showLinkSuggestions, setShowLinkSuggestions] = useState(false);
     const [showCreateTestModal, setShowCreateTestModal] = useState(false);
-    const [showCreatePreconditionModal, setShowCreatePreconditionModal] = useState(false);
     const [showTestCoverageMenu, setShowTestCoverageMenu] = useState(false);
     const [showExecuteMenu, setShowExecuteMenu] = useState(false);
     const [showCreateExecutionModal, setShowCreateExecutionModal] = useState<{ open: boolean, sub: boolean }>({ open: false, sub: false });
@@ -94,7 +210,32 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
 
     // State for test execution
     const [isExecuting, setIsExecuting] = useState(false);
-    const [currentRunResults, setCurrentRunResults] = useState<{ status: 'Pass' | 'Fail' | 'Blocked' | 'N/A'; comment?: string }[]>([]);
+    const [executingTestKey, setExecutingTestKey] = useState<string | null>(null);
+    const [executionTimer, setExecutionTimer] = useState(0);
+    const [isTimerRunning, setIsTimerRunning] = useState(false);
+    const [executionStartedOn, setExecutionStartedOn] = useState<string | null>(null);
+    const [executionFinishedOn, setExecutionFinishedOn] = useState<string | null>(null);
+    const [currentRunResults, setCurrentRunResults] = useState<{ status: 'Pass' | 'Fail' | 'Blocked' | 'N/A' | 'TODO'; comment?: string; actualResult?: string; evidence?: string[]; defects?: string[] }[]>([]);
+    const [expandedStepTabs, setExpandedStepTabs] = useState<Record<number, 'actual' | 'comment' | 'defects' | 'evidence' | null>>({});
+    const [activeDefectDropdownIdx, setActiveDefectDropdownIdx] = useState<number | null>(null);
+    const [issueModalConfig, setIssueModalConfig] = useState<{
+        open: boolean;
+        initialType: IssueType;
+        initialTitle: string;
+        initialDescription: string;
+        initialLinkedIssueKeys?: string[];
+        initialLinkType?: string;
+        stepIdx?: number;
+        initialExpected?: string;
+        initialActual?: string;
+        initialPostCondition?: string;
+    }>({
+        open: false,
+        initialType: 'Story',
+        initialTitle: '',
+        initialDescription: '',
+        initialLinkedIssueKeys: []
+    });
 
     // State for generic field editing
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -105,6 +246,41 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
     const [tempEstimation, setTempEstimation] = useState(issue.estimation || '');
     const [isEditingValidations, setIsEditingValidations] = useState(false);
     const [tempValidations, setTempValidations] = useState(issue.validations || '');
+
+    // State for Bug field editing
+    const [isEditingExpected, setIsEditingExpected] = useState(false);
+    const [tempExpected, setTempExpected] = useState(issue.expectedResultObserved || '');
+    const [isEditingActual, setIsEditingActual] = useState(false);
+    const [tempActual, setTempActual] = useState(issue.actualResultObserved || '');
+    const [isEditingPostCondition, setIsEditingPostCondition] = useState(false);
+    const [tempPostCondition, setTempPostCondition] = useState(issue.postConditionsObserved || '');
+
+    // Timer Logic
+    React.useEffect(() => {
+        let interval: any;
+        if (isTimerRunning) {
+            interval = setInterval(() => {
+                setExecutionTimer((prev) => prev + 1);
+            }, 1000);
+        } else {
+            clearInterval(interval);
+        }
+        return () => clearInterval(interval);
+    }, [isTimerRunning]);
+
+    // Auto-migrate Test issues from To Do to IN PROGRESS
+    React.useEffect(() => {
+        if (issue.type === 'Test' && issue.status === 'To Do') {
+            updateIssue(issue.id, { status: 'IN PROGRESS' });
+        }
+    }, [issue.id, issue.type, issue.status, updateIssue]);
+
+    const formatTime = (seconds: number) => {
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = seconds % 60;
+        return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    };
 
 
 
@@ -328,10 +504,84 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                     onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#ebecf0')}
                                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
                                 >
-                                    {issue.description || <span style={{ color: 'var(--text-subtle)', fontStyle: 'italic' }}>Sin descripción...</span>}
+                                    {issue.description ? renderJiraText(issue.description) : <span style={{ color: 'var(--text-subtle)', fontStyle: 'italic' }}>Sin descripción...</span>}
                                 </div>
                             )}
                         </div>
+
+                        {issue.type === 'Bug' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '32px' }}>
+                                <div>
+                                    <h4 style={{ fontSize: '12px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>RESULTADO ESPERADO</h4>
+                                    {isEditingExpected ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                            <textarea
+                                                value={tempExpected}
+                                                onChange={(e) => setTempExpected(e.target.value)}
+                                                style={{ width: '100%', minHeight: '80px', padding: '12px', borderRadius: '4px', border: '2px solid #0052cc', fontSize: '14px' }}
+                                            />
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <button onClick={() => { updateIssue(issue.id, { expectedResultObserved: tempExpected }); setIsEditingExpected(false); }} style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontWeight: '600' }}>Guardar</button>
+                                                <button onClick={() => setIsEditingExpected(false)} style={{ background: 'none', border: 'none', color: '#42526e', cursor: 'pointer' }}>Cancelar</button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onClick={() => { setTempExpected(issue.expectedResultObserved || ''); setIsEditingExpected(true); }}
+                                            style={{ padding: '12px', backgroundColor: '#f4f5f7', borderRadius: '4px', minHeight: '40px', cursor: 'pointer', fontSize: '14px' }}
+                                        >
+                                            {issue.expectedResultObserved || <span style={{ color: '#6b778c', fontStyle: 'italic' }}>Click para añadir...</span>}
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <h4 style={{ fontSize: '12px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>RESULTADO OBTENIDO (BUG)</h4>
+                                    {isEditingActual ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                            <textarea
+                                                value={tempActual}
+                                                onChange={(e) => setTempActual(e.target.value)}
+                                                style={{ width: '100%', minHeight: '80px', padding: '12px', borderRadius: '4px', border: '2px solid #0052cc', fontSize: '14px' }}
+                                            />
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <button onClick={() => { updateIssue(issue.id, { actualResultObserved: tempActual }); setIsEditingActual(false); }} style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontWeight: '600' }}>Guardar</button>
+                                                <button onClick={() => setIsEditingActual(false)} style={{ background: 'none', border: 'none', color: '#42526e', cursor: 'pointer' }}>Cancelar</button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onClick={() => { setTempActual(issue.actualResultObserved || ''); setIsEditingActual(true); }}
+                                            style={{ padding: '12px', backgroundColor: '#f4f5f7', borderRadius: '4px', minHeight: '40px', cursor: 'pointer', fontSize: '14px' }}
+                                        >
+                                            {issue.actualResultObserved || <span style={{ color: '#6b778c', fontStyle: 'italic' }}>Click para añadir...</span>}
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <h4 style={{ fontSize: '12px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>POST-CONDICIONES</h4>
+                                    {isEditingPostCondition ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                            <textarea
+                                                value={tempPostCondition}
+                                                onChange={(e) => setTempPostCondition(e.target.value)}
+                                                style={{ width: '100%', minHeight: '80px', padding: '12px', borderRadius: '4px', border: '2px solid #0052cc', fontSize: '14px' }}
+                                            />
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <button onClick={() => { updateIssue(issue.id, { postConditionsObserved: tempPostCondition }); setIsEditingPostCondition(false); }} style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontWeight: '600' }}>Guardar</button>
+                                                <button onClick={() => setIsEditingPostCondition(false)} style={{ background: 'none', border: 'none', color: '#42526e', cursor: 'pointer' }}>Cancelar</button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onClick={() => { setTempPostCondition(issue.postConditionsObserved || ''); setIsEditingPostCondition(true); }}
+                                            style={{ padding: '12px', backgroundColor: '#f4f5f7', borderRadius: '4px', minHeight: '40px', cursor: 'pointer', fontSize: '14px' }}
+                                        >
+                                            {issue.postConditionsObserved || <span style={{ color: '#6b778c', fontStyle: 'italic' }}>Click para añadir...</span>}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Test Set Specific Sections (Estimation & Validations) */}
                         {issue.type === 'Test Set' && (
@@ -697,9 +947,10 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                                                             linkedPreconditionKey: issue.linkedPreconditionKey === key ? undefined : issue.linkedPreconditionKey
                                                                                         });
                                                                                     }}
-                                                                                    style={{ border: 'none', background: 'none', color: '#ff5630', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                                                                                    title="Eliminar vínculo"
+                                                                                    style={{ border: 'none', background: 'none', color: '#de350b', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
                                                                                 >
-                                                                                    Desvincular
+                                                                                    <X size={14} />
                                                                                 </button>
                                                                             </div>
                                                                             <div style={{ padding: '12px', backgroundColor: 'white', fontSize: '13px', lineHeight: '1.4', whiteSpace: 'pre-wrap' }}>
@@ -752,7 +1003,12 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                         </div>
 
                                                         <button
-                                                            onClick={() => setShowCreatePreconditionModal(true)}
+                                                            onClick={() => setIssueModalConfig({
+                                                                open: true,
+                                                                initialType: 'Precondition',
+                                                                initialTitle: '',
+                                                                initialDescription: ''
+                                                            })}
                                                             style={{ width: '100%', padding: '10px', backgroundColor: '#0052cc', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: '600' }}
                                                         >
                                                             + Crear Nueva Precondición
@@ -779,62 +1035,123 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                     </div>
                                 )}
                                 {activeIssueTab === 'runs' && (
-                                    <div style={{ padding: '0px 0' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                                         {!isExecuting ? (
                                             <>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                        <Zap size={18} color="var(--text-subtle)" />
-                                                        <h3 style={{ fontSize: '16px', fontWeight: '600' }}>Test Execution History</h3>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                                        <div style={{ position: 'relative' }}>
+                                                            <button
+                                                                style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', gap: '8px', alignItems: 'center' }}
+                                                            >
+                                                                Execute in <ChevronDown size={14} />
+                                                            </button>
+                                                        </div>
+                                                        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b778c', display: 'flex', alignItems: 'center' }}>
+                                                            <MoreHorizontal size={20} />
+                                                        </button>
                                                     </div>
-                                                    <button
-                                                        onClick={() => {
-                                                            setCurrentRunResults((issue.testSteps || []).map(() => ({ status: 'N/A' })));
-                                                            setIsExecuting(true);
-                                                        }}
-                                                        style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', gap: '8px', alignItems: 'center' }}
-                                                    >
-                                                        <Zap size={16} fill="white" /> Execute Test
-                                                    </button>
+
+                                                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6b778c', fontSize: '14px' }}>
+                                                            <Plus size={16} /> Filters <ChevronDown size={14} />
+                                                        </div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6b778c', fontSize: '14px' }}>
+                                                            10 <ChevronDown size={14} />
+                                                        </div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6b778c', fontSize: '14px' }}>
+                                                            Columns <ChevronDown size={14} />
+                                                        </div>
+                                                    </div>
                                                 </div>
 
-                                                {issueExecutions.length === 0 ? (
-                                                    <div style={{ textAlign: 'center', padding: '40px', backgroundColor: '#f4f5f7', borderRadius: '8px', color: 'var(--text-subtle)' }}>
-                                                        <Zap size={32} style={{ marginBottom: '12px', opacity: 0.5 }} />
-                                                        <p style={{ fontSize: '14px' }}>No executions recorded for this test case yet.</p>
-                                                    </div>
-                                                ) : (
-                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                                        {issueExecutions.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).map(exec => (
-                                                            <div key={exec.id} style={{ border: '1px solid var(--border)', borderRadius: '4px', padding: '16px' }}>
-                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                                        <div style={{
-                                                                            padding: '4px 8px',
-                                                                            borderRadius: '3px',
-                                                                            fontSize: '12px',
-                                                                            fontWeight: '700',
-                                                                            backgroundColor: exec.status === 'Pass' ? '#e3fcef' : (exec.status === 'Fail' ? '#ffebe6' : (exec.status === 'Blocked' ? '#fffae6' : '#f4f5f7')),
-                                                                            color: exec.status === 'Pass' ? '#006644' : (exec.status === 'Fail' ? '#bf2600' : (exec.status === 'Blocked' ? '#874d00' : '#42526e'))
-                                                                        }}>
-                                                                            {exec.status.toUpperCase()}
-                                                                        </div>
-                                                                        <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-main)' }}>{exec.executor}</span>
-                                                                        <span style={{ fontSize: '12px', color: 'var(--text-subtle)' }}>{new Date(exec.timestamp).toLocaleString()}</span>
-                                                                    </div>
-                                                                </div>
-                                                                {exec.notes && <p style={{ fontSize: '13px', color: '#42526e', margin: '0 0 12px 0', fontStyle: 'italic' }}>"{exec.notes}"</p>}
+                                                <div style={{ border: '1px solid #dfe1e6', borderRadius: '4px', overflow: 'hidden' }}>
+                                                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                                        <thead>
+                                                            <tr style={{ borderBottom: '1px solid #dfe1e6', backgroundColor: 'white' }}>
+                                                                <th style={{ padding: '12px', width: '40px' }}><input type="checkbox" /></th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c' }}>Key</th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c' }}>Summary</th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c' }}>Fix versions</th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c' }}>Xray Revision</th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c', textAlign: 'center' }}>Status</th>
+                                                                <th style={{ padding: '12px', fontSize: '12px', fontWeight: '600', color: '#6b778c', textAlign: 'right' }}>Actions</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {(() => {
+                                                                const linkedExecutions = issues.filter(i =>
+                                                                    i.type === 'Test Execution' &&
+                                                                    (issue.links || []).some(l => l.targetKey === i.key)
+                                                                );
 
-                                                                {/* Optional steps summary */}
-                                                                {exec.stepResults && (
-                                                                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                                                                        {exec.stepResults.map((sr, i) => (
-                                                                            <div key={i} title={`Step ${i + 1}: ${sr.status}`} style={{ width: '12px', height: '12px', borderRadius: '2px', backgroundColor: sr.status === 'Pass' ? '#36b37e' : (sr.status === 'Fail' ? '#ff5630' : (sr.status === 'Blocked' ? '#ffab00' : '#dfe1e6')) }} />
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        ))}
+                                                                if (linkedExecutions.length === 0) {
+                                                                    return (
+                                                                        <tr>
+                                                                            <td colSpan={7} style={{ padding: '40px', textAlign: 'center', backgroundColor: 'white' }}>
+                                                                                <Zap size={32} style={{ color: '#dfe1e6', marginBottom: '8px' }} />
+                                                                                <p style={{ fontSize: '14px', fontStyle: 'italic', color: 'var(--text-subtle)' }}>No vinculaste este test a ninguna Test Execution todavía.</p>
+                                                                            </td>
+                                                                        </tr>
+                                                                    );
+                                                                }
+
+                                                                return linkedExecutions.map(tx => (
+                                                                    <tr key={tx.id} style={{ borderBottom: '1px solid #dfe1e6', backgroundColor: 'white' }}>
+                                                                        <td style={{ padding: '12px' }}><input type="checkbox" /></td>
+                                                                        <td style={{ padding: '12px', fontSize: '14px', fontWeight: '600', color: '#0052cc' }}>{tx.key}</td>
+                                                                        <td style={{ padding: '12px', fontSize: '14px' }}>{tx.title}</td>
+                                                                        <td style={{ padding: '12px', fontSize: '14px' }}></td>
+                                                                        <td style={{ padding: '12px', fontSize: '14px' }}></td>
+                                                                        <td style={{ padding: '12px', textAlign: 'center' }}>
+                                                                            <span style={{
+                                                                                backgroundColor: '#dfe1e6',
+                                                                                color: '#42526e',
+                                                                                padding: '2px 8px',
+                                                                                borderRadius: '3px',
+                                                                                fontSize: '11px',
+                                                                                fontWeight: '700',
+                                                                                display: 'inline-flex',
+                                                                                alignItems: 'center',
+                                                                                gap: '4px'
+                                                                            }}>
+                                                                                <div style={{ width: '12px', height: '12px', backgroundColor: '#a5adba', borderRadius: '2px' }}></div>
+                                                                                {tx.status.toUpperCase()}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td style={{ padding: '12px', textAlign: 'right' }}>
+                                                                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                                                                <button
+                                                                                    onClick={() => {
+                                                                                        if (issue.status !== 'Ready') {
+                                                                                            alert("El test debe estar en estado 'Ready' para ejecutarse.");
+                                                                                            return;
+                                                                                        }
+                                                                                        setCurrentRunResults((issue.testSteps || []).map(() => ({ status: 'N/A' })));
+                                                                                        setIsExecuting(true);
+                                                                                    }}
+                                                                                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                                                                                >
+                                                                                    <Play size={20} fill="#42526e" color="#42526e" />
+                                                                                </button>
+                                                                                <MoreHorizontal size={18} color="#6b778c" style={{ cursor: 'pointer' }} />
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                ));
+                                                            })()}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '16px 0', fontSize: '12px', color: '#6b778c' }}>
+                                                    <div>Prev <strong>1</strong> Next</div>
+                                                    <div>Total {issues.filter(i => i.type === 'Test Execution' && (issue.links || []).some(l => l.targetKey === i.key)).length} issues</div>
+                                                </div>
+
+                                                {issue.status !== 'Ready' && (
+                                                    <div style={{ padding: '12px', backgroundColor: '#fffbe6', border: '1px solid #ffe58f', borderRadius: '4px', marginBottom: '16px', fontSize: '14px', color: '#856404', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        <HelpCircle size={16} /> Para ejecutar este caso de prueba, debe cambiar su estado a <strong>Ready</strong>.
                                                     </div>
                                                 )}
                                             </>
@@ -916,9 +1233,10 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                                 const notes = (document.getElementById('exec-notes') as HTMLTextAreaElement).value;
                                                                 // Simple logic to determine overall status: 
                                                                 // If any Fail -> Fail. Else if any Blocked -> Blocked. Else if all Pass -> Pass. Else N/A.
-                                                                let finalStatus: 'Pass' | 'Fail' | 'Blocked' | 'N/A' = 'Pass';
+                                                                let finalStatus: 'Pass' | 'Fail' | 'Blocked' | 'N/A' | 'TODO' = 'Pass';
                                                                 if (currentRunResults.some(r => r.status === 'Fail')) finalStatus = 'Fail';
                                                                 else if (currentRunResults.some(r => r.status === 'Blocked')) finalStatus = 'Blocked';
+                                                                else if (currentRunResults.some(r => r.status === 'TODO')) finalStatus = 'TODO';
                                                                 else if (currentRunResults.some(r => r.status === 'N/A')) finalStatus = 'N/A';
 
                                                                 recordExecution({
@@ -940,9 +1258,117 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                         )}
                                     </div>
                                 )}
-                                {(activeIssueTab === 'sets' || activeIssueTab === 'plans') && (
+                                {activeIssueTab === 'sets' && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#172b4d' }}>Test Sets</h3>
+                                            <div style={{ position: 'relative' }}>
+                                                <button
+                                                    onClick={() => setShowTestDropdown(!showTestDropdown)}
+                                                    style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '14px', fontWeight: '600', display: 'flex', gap: '8px', alignItems: 'center' }}
+                                                >
+                                                    <Plus size={16} /> Add to Test Sets <ChevronDown size={14} />
+                                                </button>
+                                                {showTestDropdown && (
+                                                    <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: '4px', backgroundColor: 'white', boxShadow: '0 4px 12px rgba(9, 30, 66, 0.25)', borderRadius: '4px', zIndex: 10, width: '300px', border: '1px solid var(--border)', padding: '8px 0' }}>
+                                                        <div style={{ padding: '8px 16px', fontSize: '12px', fontWeight: '700', color: '#6b778c', borderBottom: '1px solid #dfe1e6', marginBottom: '4px' }}>SELECT TEST SET</div>
+                                                        {issues.filter(i => i.type === 'Test Set').map(ts => (
+                                                            <div
+                                                                key={ts.id}
+                                                                onClick={() => {
+                                                                    updateIssue(issue.id, { linkedSetKey: ts.key });
+                                                                    setShowTestDropdown(false);
+                                                                }}
+                                                                style={{ padding: '8px 16px', cursor: 'pointer', fontSize: '14px' }}
+                                                                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
+                                                                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                                                            >
+                                                                {ts.key}: {ts.title}
+                                                            </div>
+                                                        ))}
+                                                        {issues.filter(i => i.type === 'Test Set').length === 0 && (
+                                                            <div style={{ padding: '8px 16px', fontSize: '14px', color: '#6b778c', fontStyle: 'italic' }}>No hay Test Sets creados.</div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div style={{ border: '1px solid #dfe1e6', borderRadius: '4px', overflow: 'hidden' }}>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                                <thead>
+                                                    <tr style={{ backgroundColor: '#f4f5f7', borderBottom: '1px solid #dfe1e6' }}>
+                                                        <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Key</th>
+                                                        <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Summary</th>
+                                                        <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Status</th>
+                                                        <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Test Count</th>
+                                                        <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {(() => {
+                                                        const linkedSets = issues.filter(i =>
+                                                            i.type === 'Test Set' &&
+                                                            (issue.linkedSetKey === i.key || (issue.links || []).some(l => l.targetKey === i.key))
+                                                        );
+
+                                                        if (linkedSets.length === 0) {
+                                                            return (
+                                                                <tr>
+                                                                    <td colSpan={5} style={{ padding: '24px', textAlign: 'center', backgroundColor: 'white' }}>
+                                                                        <p style={{ fontSize: '14px', fontStyle: 'italic', color: 'var(--text-subtle)' }}>Este caso de prueba no está vinculado a ningún Test Set.</p>
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        }
+
+                                                        return linkedSets.map(ts => {
+                                                            const tsTests = issues.filter(i => i.linkedSetKey === ts.key);
+                                                            const testCount = tsTests.length;
+                                                            const tsResults = ts.testResults || {};
+
+                                                            // Determine TS status based on its tests
+                                                            let tsStatus: 'IN PROGRESS' | 'DONE' = 'IN PROGRESS';
+                                                            if (testCount > 0) {
+                                                                const allFinished = tsTests.every(t => {
+                                                                    const s = tsResults[t.key]?.status;
+                                                                    return s === 'PASS' || s === 'FAIL' || s === 'BLOCKED';
+                                                                });
+                                                                if (allFinished) tsStatus = 'DONE';
+                                                            }
+
+                                                            return (
+                                                                <tr key={ts.id} style={{ borderBottom: '1px solid #dfe1e6' }}>
+                                                                    <td style={{ padding: '12px', fontSize: '14px', fontWeight: '600', color: '#0052cc' }}>{ts.key}</td>
+                                                                    <td style={{ padding: '12px', fontSize: '14px' }}>{ts.title}</td>
+                                                                    <td style={{ padding: '12px' }}>
+                                                                        <span style={{
+                                                                            backgroundColor: tsStatus === 'DONE' ? '#e3fcef' : '#deebff',
+                                                                            color: tsStatus === 'DONE' ? '#006644' : '#0747a6',
+                                                                            padding: '2px 8px',
+                                                                            borderRadius: '3px',
+                                                                            fontSize: '11px',
+                                                                            fontWeight: '700'
+                                                                        }}>
+                                                                            {tsStatus}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td style={{ padding: '12px', fontSize: '14px' }}>{testCount}</td>
+                                                                    <td style={{ padding: '12px' }}>
+                                                                        <MoreHorizontal size={16} color="#6b778c" style={{ cursor: 'pointer' }} />
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        });
+                                                    })()}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+                                {activeIssueTab === 'plans' && (
                                     <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-subtle)' }}>
-                                        <p style={{ fontSize: '16px', fontWeight: '500' }}>Section for {activeIssueTab.charAt(0).toUpperCase() + activeIssueTab.slice(1)}</p>
+                                        <p style={{ fontSize: '16px', fontWeight: '500' }}>Section for Test Plans</p>
                                         <p style={{ fontSize: '14px' }}>This content is currently under development.</p>
                                     </div>
                                 )}
@@ -994,28 +1420,96 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                         <h4 style={{ fontSize: '14px', marginBottom: '12px', fontWeight: '600' }}>Vincular otra incidencia</h4>
                                                         <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                                                             <select id="link-type-select" style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '13px', flex: 1 }}>
-                                                                <option value="blocks">is blocked by</option>
+                                                                <option value="blocks">blocks</option>
+                                                                <option value="is blocked by">is blocked by</option>
                                                                 <option value="relates to">relates to</option>
                                                                 <option value="tests">tests</option>
                                                                 <option value="is tested by">is tested by</option>
                                                                 <option value="duplicates">duplicates</option>
+                                                                <option value="created">created</option>
+                                                                <option value="is created by">is created by</option>
                                                             </select>
-                                                            <input
-                                                                id="link-target-input"
-                                                                type="text"
-                                                                placeholder="Escribe clave (ej: BUG-1)..."
-                                                                style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '13px', flex: 1.5 }}
-                                                            />
+                                                            <div style={{ position: 'relative', flex: 1.5 }}>
+                                                                <input
+                                                                    id="link-target-input"
+                                                                    type="text"
+                                                                    value={linkSearchTerm}
+                                                                    onChange={(e) => {
+                                                                        setLinkSearchTerm(e.target.value);
+                                                                        setShowLinkSuggestions(true);
+                                                                    }}
+                                                                    onFocus={() => setShowLinkSuggestions(true)}
+                                                                    placeholder="Escribe clave (ej: BUG-1)..."
+                                                                    style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '13px' }}
+                                                                />
+                                                                {showLinkSuggestions && linkSearchTerm.trim().length > 0 && (
+                                                                    <div style={{
+                                                                        position: 'absolute',
+                                                                        top: '100%',
+                                                                        left: 0,
+                                                                        right: 0,
+                                                                        backgroundColor: 'white',
+                                                                        boxShadow: '0 4px 8px rgba(9, 30, 66, 0.25)',
+                                                                        borderRadius: '4px',
+                                                                        zIndex: 20,
+                                                                        maxHeight: '200px',
+                                                                        overflowY: 'auto',
+                                                                        marginTop: '4px',
+                                                                        border: '1px solid var(--border)'
+                                                                    }}>
+                                                                        {issues
+                                                                            .filter(i =>
+                                                                                i.key.toLowerCase().includes(linkSearchTerm.toLowerCase()) ||
+                                                                                i.title.toLowerCase().includes(linkSearchTerm.toLowerCase())
+                                                                            )
+                                                                            .slice(0, 10)
+                                                                            .map(sug => (
+                                                                                <div
+                                                                                    key={sug.id}
+                                                                                    onClick={() => {
+                                                                                        setLinkSearchTerm(sug.key);
+                                                                                        setShowLinkSuggestions(false);
+                                                                                    }}
+                                                                                    style={{
+                                                                                        padding: '8px 12px',
+                                                                                        cursor: 'pointer',
+                                                                                        fontSize: '12px',
+                                                                                        borderBottom: '1px solid #f4f5f7',
+                                                                                        display: 'flex',
+                                                                                        alignItems: 'center',
+                                                                                        gap: '8px'
+                                                                                    }}
+                                                                                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
+                                                                                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                                                                                >
+                                                                                    {TYPE_ICONS[sug.type]}
+                                                                                    <span style={{ fontWeight: '600', color: '#0052cc' }}>{sug.key}</span>
+                                                                                    <span style={{ color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sug.title}</span>
+                                                                                </div>
+                                                                            ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         </div>
                                                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                                            <button onClick={() => setShowTestDropdown(false)} style={{ background: 'none', border: 'none', color: '#42526e', cursor: 'pointer', fontSize: '13px' }}>Cancelar</button>
+                                                            <button
+                                                                onClick={() => {
+                                                                    setShowTestDropdown(false);
+                                                                    setLinkSearchTerm('');
+                                                                    setShowLinkSuggestions(false);
+                                                                }}
+                                                                style={{ background: 'none', border: 'none', color: '#42526e', cursor: 'pointer', fontSize: '13px' }}
+                                                            >
+                                                                Cancelar
+                                                            </button>
                                                             <button
                                                                 onClick={() => {
                                                                     const type = (document.getElementById('link-type-select') as HTMLSelectElement).value;
-                                                                    const target = (document.getElementById('link-target-input') as HTMLInputElement).value;
-                                                                    if (target) {
-                                                                        linkIssue(issue.id, target.toUpperCase(), type);
+                                                                    if (linkSearchTerm) {
+                                                                        linkIssue(issue.id, linkSearchTerm.toUpperCase(), type);
                                                                         setShowTestDropdown(false);
+                                                                        setLinkSearchTerm('');
+                                                                        setShowLinkSuggestions(false);
                                                                     }
                                                                 }}
                                                                 style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' }}
@@ -1037,29 +1531,35 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                             </div>
 
                                             {(() => {
-                                                const autoKey = issue.key.split('-')[1];
                                                 const linkedKeys = (issue.links || []).map(l => l.targetKey);
 
+                                                // Only show linked issues that are Test Sets or Test Executions
                                                 return issues.filter(i =>
-                                                    (i.key.includes(`TS-${autoKey}`) || i.key.includes(`TX-${autoKey}`) || linkedKeys.includes(i.key)) &&
-                                                    i.key !== issue.key &&
+                                                    linkedKeys.includes(i.key) &&
                                                     (i.type === 'Test Set' || i.type === 'Test Execution')
                                                 ).map(relIssue => {
-                                                    const isAuto = relIssue.key.includes(`-${autoKey}`);
                                                     return (
                                                         <div key={relIssue.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: '#f4f5f7', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                {isAuto && <span style={{ fontSize: '10px', fontWeight: '700', color: '#6b778c' }}>AUTO</span>}
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
                                                                 {TYPE_ICONS[relIssue.type]}
                                                                 <span style={{ fontSize: '13px', fontWeight: '600' }}>{relIssue.key}: {relIssue.title}</span>
                                                             </div>
-                                                            <Link
-                                                                href={`/issue/${relIssue.key}`}
-                                                                style={{ fontSize: '12px', color: '#0052cc', textDecoration: 'none', fontWeight: '600' }}
-                                                                onClick={() => !isFullPage && onClose()}
-                                                            >
-                                                                Ver detalle
-                                                            </Link>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                                <Link
+                                                                    href={`/issue/${relIssue.key}`}
+                                                                    style={{ fontSize: '12px', color: '#0052cc', textDecoration: 'none', fontWeight: '600' }}
+                                                                    onClick={() => !isFullPage && onClose()}
+                                                                >
+                                                                    Ver detalle
+                                                                </Link>
+                                                                <button
+                                                                    onClick={() => unlinkIssue(issue.id, relIssue.key)}
+                                                                    title="Eliminar vínculo"
+                                                                    style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
+                                                                >
+                                                                    <X size={14} />
+                                                                </button>
+                                                            </div>
                                                         </div>
                                                     );
                                                 });
@@ -1075,11 +1575,20 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                             </div>
                                             {issues.filter(i => i.linkedSetKey === issue.key).map(test => (
                                                 <div key={test.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: '#f4f5f7', borderRadius: '4px', border: '1px solid #dfe1e6' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
                                                         {TYPE_ICONS['Test']}
                                                         <span style={{ fontSize: '13px', fontWeight: '600' }}>{test.key}: {test.title}</span>
                                                     </div>
-                                                    <Link href={`/issue/${test.key}`} style={{ fontSize: '12px', color: '#0052cc', textDecoration: 'none', fontWeight: '600' }} onClick={() => !isFullPage && onClose()}>Ver detalle</Link>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                        <Link href={`/issue/${test.key}`} style={{ fontSize: '12px', color: '#0052cc', textDecoration: 'none', fontWeight: '600' }} onClick={() => !isFullPage && onClose()}>Ver detalle</Link>
+                                                        <button
+                                                            onClick={() => updateIssue(test.id, { linkedSetKey: undefined })}
+                                                            title="Eliminar vínculo"
+                                                            style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
+                                                        >
+                                                            <X size={14} />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             ))}
                                             {issues.filter(i => i.linkedSetKey === issue.key).length === 0 && (
@@ -1093,10 +1602,14 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                         const RECIPROCAL_LINKS: Record<string, string> = {
                                             'tests': 'is tested by',
                                             'is tested by': 'tests',
+                                            'blocks': 'is blocked by',
+                                            'is blocked by': 'blocks',
                                             'child': 'parent',
                                             'parent': 'child',
                                             'relates to': 'relates to',
-                                            'related': 'related'
+                                            'related': 'related',
+                                            'created': 'is created by',
+                                            'is created by': 'created'
                                         };
 
                                         // Enlaces directos (desde esta incidencia a otras)
@@ -1114,6 +1627,7 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                 acc.push({
                                                     type: RECIPROCAL_LINKS[l.type] || l.type,
                                                     key: otherIssue.key,
+                                                    id: otherIssue.id,
                                                     isIncoming: true
                                                 });
                                             });
@@ -1124,37 +1638,89 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
 
                                         if (allLinks.length === 0) return null;
 
+                                        const groupedLinks = allLinks.reduce((acc: any, link) => {
+                                            if (!acc[link.type]) acc[link.type] = [];
+                                            acc[link.type].push(link);
+                                            return acc;
+                                        }, {});
+
                                         return (
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
-                                                {allLinks.map((link, idx) => (
-                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: 'white', border: '1px solid var(--border)', borderRadius: '4px' }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                            <span style={{ fontSize: '12px', color: 'var(--text-subtle)', width: '100px' }}>{link.type}</span>
-                                                            <Link
-                                                                href={`/issue/${link.key}`}
-                                                                style={{ fontSize: '13px', fontWeight: '600', color: '#0052cc', textDecoration: 'none' }}
-                                                                onClick={() => onClose()}
-                                                            >
-                                                                {link.key}
-                                                            </Link>
-                                                        </div>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                            <Link
-                                                                href={`/issue/${link.key}`}
-                                                                style={{ fontSize: '12px', color: '#0052cc', textDecoration: 'none' }}
-                                                                onClick={() => !isFullPage && onClose()}
-                                                            >
-                                                                Ir a incidencia
-                                                            </Link>
-                                                            {!link.isIncoming && (
-                                                                <button
-                                                                    onClick={() => unlinkIssue(issue.id, link.key)}
-                                                                    title="Eliminar vínculo"
-                                                                    style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
-                                                                >
-                                                                    <X size={14} />
-                                                                </button>
-                                                            )}
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+                                                {Object.entries(groupedLinks).map(([type, links]: [string, any], groupIdx) => (
+                                                    <div key={groupIdx}>
+                                                        <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px', textTransform: 'lowercase' }}>{type}</div>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                                            {links.map((link: any, idx: number) => {
+                                                                const targetIssue = issues.find(i => i.key === link.key);
+                                                                if (!targetIssue) return null;
+
+                                                                return (
+                                                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', backgroundColor: 'white', border: '1px solid var(--border)', borderRadius: '4px', minHeight: '40px' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                                                                                {TYPE_ICONS[targetIssue.type]}
+                                                                                <Link
+                                                                                    href={`/issue/${targetIssue.key}`}
+                                                                                    style={{ fontSize: '13px', fontWeight: '600', color: '#0052cc', textDecoration: 'none', whiteSpace: 'nowrap', marginRight: '12px' }}
+                                                                                    onClick={() => onClose()}
+                                                                                >
+                                                                                    {targetIssue.key}
+                                                                                </Link>
+                                                                                <span style={{ fontSize: '13px', color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                                    {targetIssue.title}
+                                                                                </span>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
+                                                                            {PRIORITY_ICONS[targetIssue.priority] || PRIORITY_ICONS['Medium']}
+
+                                                                            <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 'bold' }}>
+                                                                                {(targetIssue.assignee || 'A').split(' ').map(n => n[0]).join('')}
+                                                                            </div>
+
+                                                                            <div style={{ position: 'relative' }}>
+                                                                                <select
+                                                                                    value={targetIssue.status}
+                                                                                    onChange={(e) => updateIssue(targetIssue.id, { status: e.target.value as any })}
+                                                                                    style={{
+                                                                                        backgroundColor: '#deebff',
+                                                                                        color: '#0052cc',
+                                                                                        border: 'none',
+                                                                                        borderRadius: '3px',
+                                                                                        padding: '2px 8px',
+                                                                                        fontSize: '11px',
+                                                                                        fontWeight: '700',
+                                                                                        cursor: 'pointer',
+                                                                                        appearance: 'none',
+                                                                                        outline: 'none',
+                                                                                        textAlign: 'center'
+                                                                                    }}
+                                                                                >
+                                                                                    {Object.keys(WORKFLOW_TRANSITIONS).concat(['PASS', 'FAIL', 'BLOCKED', 'TO DO', 'NEW']).filter((v, i, a) => a.indexOf(v) === i).map(st => (
+                                                                                        <option key={st} value={st}>{st.toUpperCase()}</option>
+                                                                                    ))}
+                                                                                </select>
+                                                                                <ChevronDown size={10} color="#0052cc" style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                                                                            </div>
+
+                                                                            <button
+                                                                                onClick={() => {
+                                                                                    if (link.isIncoming) {
+                                                                                        unlinkIssue(link.id, issue.key);
+                                                                                    } else {
+                                                                                        unlinkIssue(issue.id, link.key);
+                                                                                    }
+                                                                                }}
+                                                                                title="Eliminar vínculo"
+                                                                                style={{ background: 'none', border: 'none', color: '#de350b', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
+                                                                            >
+                                                                                <X size={14} />
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
                                                         </div>
                                                     </div>
                                                 ))}
@@ -1335,6 +1901,33 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                         {(() => {
                                             const linkedTSKey = issue.links?.find(l => l.targetKey.startsWith('TS-'))?.targetKey || `TS-${issue.key.split('-')[1]}`;
                                             const setTests = issues.filter(i => i.linkedSetKey === linkedTSKey);
+                                            const results = issue.testResults || {};
+
+                                            // Stats calculation
+                                            const stats = setTests.reduce((acc, test) => {
+                                                const status = results[test.key]?.status || 'TO DO';
+                                                acc[status] = (acc[status] || 0) + 1;
+                                                return acc;
+                                            }, {} as Record<string, number>);
+
+                                            const total = setTests.length;
+                                            const getPercent = (count: number) => total > 0 ? (count / total) * 100 : 0;
+
+                                            const handleStatusCycle = (testKey: string) => {
+                                                const currentStatus = results[testKey]?.status || 'TO DO';
+                                                const statuses = ['TO DO', 'PASS', 'FAIL', 'BLOCKED'];
+                                                const nextIndex = (statuses.indexOf(currentStatus) + 1) % statuses.length;
+                                                updateTestResult(issue.id, testKey, statuses[nextIndex]);
+                                            };
+
+                                            const getResultColor = (status: string) => {
+                                                switch (status) {
+                                                    case 'PASS': return { bg: '#e3fcef', text: '#006644' };
+                                                    case 'FAIL': return { bg: '#ffebe6', text: '#bf2600' };
+                                                    case 'BLOCKED': return { bg: '#eae6ff', text: '#403294' };
+                                                    default: return { bg: '#dfe1e6', text: '#42526e' };
+                                                }
+                                            };
 
                                             return (
                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1349,12 +1942,17 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
 
                                                     <div style={{ marginBottom: '10px' }}>
                                                         <div style={{ fontSize: '16px', fontWeight: '700', marginBottom: '8px' }}>Overall Execution Status</div>
-                                                        <div style={{ height: '20px', width: '100%', backgroundColor: '#dfe1e6', borderRadius: '4px', overflow: 'hidden' }}>
-                                                            <div style={{ width: '100%', height: '100%', backgroundColor: '#8993a4' }}></div>
+                                                        <div style={{ height: '20px', width: '100%', backgroundColor: '#dfe1e6', borderRadius: '4px', overflow: 'hidden', display: 'flex' }}>
+                                                            <div style={{ width: `${getPercent(stats['PASS'] || 0)}%`, height: '100%', backgroundColor: '#36b37e', transition: 'width 0.3s ease' }}></div>
+                                                            <div style={{ width: `${getPercent(stats['FAIL'] || 0)}%`, height: '100%', backgroundColor: '#ff5630', transition: 'width 0.3s ease' }}></div>
+                                                            <div style={{ width: `${getPercent(stats['BLOCKED'] || 0)}%`, height: '100%', backgroundColor: '#6554c0', transition: 'width 0.3s ease' }}></div>
                                                         </div>
-                                                        <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
-                                                            <div style={{ fontSize: '24px', fontWeight: '400' }}><span style={{ fontWeight: '700' }}>{setTests.length}</span> TO DO</div>
-                                                            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: '700' }}>TOTAL TESTS: {setTests.length}</div>
+                                                        <div style={{ display: 'flex', gap: '16px', marginTop: '8px', flexWrap: 'wrap' }}>
+                                                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#006644' }}>{stats['PASS'] || 0} PASS</div>
+                                                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#bf2600' }}>{stats['FAIL'] || 0} FAIL</div>
+                                                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#403294' }}>{stats['BLOCKED'] || 0} BLOCKED</div>
+                                                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#42526e' }}>{stats['TO DO'] || (total - (stats['PASS'] || 0) - (stats['FAIL'] || 0) - (stats['BLOCKED'] || 0))} TO DO</div>
+                                                            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: '700' }}>TOTAL TESTS: {total}</div>
                                                         </div>
                                                     </div>
 
@@ -1362,10 +1960,12 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                                                             <thead>
                                                                 <tr style={{ backgroundColor: '#f4f5f7', borderBottom: '1px solid #dfe1e6' }}>
+                                                                    <th style={{ padding: '12px', width: '40px' }}><input type="checkbox" /></th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Rank</th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Key</th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Summary</th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Test Type</th>
+                                                                    <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Defectos</th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Status</th>
                                                                     <th style={{ padding: '12px', fontSize: '11px', fontWeight: '700', color: '#6b778c' }}>Actions</th>
                                                                 </tr>
@@ -1378,22 +1978,83 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                                         </td>
                                                                     </tr>
                                                                 ) : (
-                                                                    setTests.map((test, idx) => (
-                                                                        <tr key={test.id} style={{ borderBottom: '1px solid #dfe1e6', backgroundColor: 'white' }}>
-                                                                            <td style={{ padding: '12px', fontSize: '14px' }}>{idx + 1}</td>
-                                                                            <td style={{ padding: '12px', fontSize: '14px' }}>
-                                                                                <Link href={`/issue/${test.key}`} target="_blank" style={{ color: '#0052cc', fontWeight: '600', textDecoration: 'none' }}>{test.key}</Link>
-                                                                            </td>
-                                                                            <td style={{ padding: '12px', fontSize: '14px' }}>{test.title}</td>
-                                                                            <td style={{ padding: '12px', fontSize: '14px', color: '#6b778c' }}>{test.testType || 'Manual'}</td>
-                                                                            <td style={{ padding: '12px' }}>
-                                                                                <div style={{ backgroundColor: '#dfe1e6', color: '#42526e', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', width: 'fit-content' }}>TO DO</div>
-                                                                            </td>
-                                                                            <td style={{ padding: '12px' }}>
-                                                                                <MoreHorizontal size={16} color="#6b778c" style={{ cursor: 'pointer' }} />
-                                                                            </td>
-                                                                        </tr>
-                                                                    ))
+                                                                    setTests.map((test, idx) => {
+                                                                        const testStatus = results[test.key]?.status || 'TO DO';
+                                                                        const colors = getResultColor(testStatus);
+
+                                                                        return (
+                                                                            <tr key={test.id} style={{ borderBottom: '1px solid #dfe1e6', backgroundColor: 'white' }}>
+                                                                                <td style={{ padding: '12px' }}><input type="checkbox" /></td>
+                                                                                <td style={{ padding: '12px', fontSize: '14px' }}>{idx + 1}</td>
+                                                                                <td style={{ padding: '12px', fontSize: '14px' }}>
+                                                                                    <Link href={`/issue/${test.key}`} target="_blank" style={{ color: '#0052cc', fontWeight: '600', textDecoration: 'none' }}>{test.key}</Link>
+                                                                                </td>
+                                                                                <td style={{ padding: '12px', fontSize: '14px' }}>{test.title}</td>
+                                                                                <td style={{ padding: '12px', fontSize: '14px', color: '#6b778c' }}>{test.testType || 'Manual'}</td>
+                                                                                <td style={{ padding: '12px', fontSize: '14px' }}>
+                                                                                    {(() => {
+                                                                                        const defectsCount = issues.filter(i =>
+                                                                                            i.type === 'Bug' &&
+                                                                                            (i.links || []).some(l => l.targetKey === test.key)
+                                                                                        ).length;
+                                                                                        return defectsCount > 0 ? (
+                                                                                            <span style={{ backgroundColor: '#ffebe6', color: '#bf2600', padding: '2px 6px', borderRadius: '3px', fontWeight: '700', fontSize: '12px' }}>
+                                                                                                {defectsCount}
+                                                                                            </span>
+                                                                                        ) : (
+                                                                                            <span style={{ color: '#6b778c' }}>0</span>
+                                                                                        );
+                                                                                    })()}
+                                                                                </td>
+                                                                                <td style={{ padding: '12px' }}>
+                                                                                    <div
+                                                                                        onClick={() => handleStatusCycle(test.key)}
+                                                                                        style={{
+                                                                                            backgroundColor: colors.bg,
+                                                                                            color: colors.text,
+                                                                                            padding: '2px 8px',
+                                                                                            borderRadius: '4px',
+                                                                                            fontSize: '11px',
+                                                                                            fontWeight: '700',
+                                                                                            width: 'fit-content',
+                                                                                            cursor: 'pointer',
+                                                                                            userSelect: 'none',
+                                                                                            transition: 'transform 0.1s'
+                                                                                        }}
+                                                                                        onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.95)')}
+                                                                                        onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+                                                                                    >
+                                                                                        {testStatus}
+                                                                                    </div>
+                                                                                </td>
+                                                                                <td style={{ padding: '12px' }}>
+                                                                                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                                                                                        <button
+                                                                                            onClick={() => {
+                                                                                                const existingResult = issue.testResults?.[test.key];
+                                                                                                if (existingResult?.stepResults && existingResult.stepResults.length > 0) {
+                                                                                                    setCurrentRunResults(existingResult.stepResults);
+                                                                                                } else {
+                                                                                                    setCurrentRunResults((test.testSteps || []).map(() => ({ status: 'TODO' })));
+                                                                                                }
+                                                                                                setExecutionStartedOn(new Date().toLocaleString());
+                                                                                                setExecutionFinishedOn(null);
+                                                                                                setExecutingTestKey(test.key);
+                                                                                                setIsExecuting(true);
+                                                                                                setExecutionTimer(0);
+                                                                                                setIsTimerRunning(true);
+                                                                                            }}
+                                                                                            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
+                                                                                            title="Ejecutar test"
+                                                                                        >
+                                                                                            <Play size={18} fill="#42526e" color="#42526e" />
+                                                                                        </button>
+                                                                                        <MoreHorizontal size={16} color="#6b778c" style={{ cursor: 'pointer' }} />
+                                                                                    </div>
+                                                                                </td>
+                                                                            </tr>
+                                                                        );
+                                                                    })
                                                                 )}
                                                             </tbody>
                                                         </table>
@@ -1454,44 +2115,53 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                                 <div style={{ padding: '8px 16px', borderBottom: '1px solid #dfe1e6', fontSize: '11px', fontWeight: '700', color: '#6b778c', textTransform: 'uppercase' }}>
                                                     Transiciones disponibles
                                                 </div>
-                                                {(WORKFLOW_TRANSITIONS[issue.status] || []).length > 0 ? (
-                                                    WORKFLOW_TRANSITIONS[issue.status].map((transition, idx) => (
-                                                        <div
-                                                            key={idx}
-                                                            onClick={() => {
-                                                                updateIssue(issue.id, { status: transition.to });
-                                                                setShowStatusDropdown(false);
-                                                            }}
-                                                            style={{
-                                                                padding: '8px 16px',
-                                                                cursor: 'pointer',
-                                                                display: 'flex',
-                                                                justifyContent: 'space-between',
-                                                                alignItems: 'center',
-                                                                fontSize: '14px',
-                                                                color: '#172b4d'
-                                                            }}
-                                                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
-                                                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'white')}
-                                                        >
-                                                            <span>{transition.label}</span>
-                                                            <span style={{
-                                                                backgroundColor: getStatusColor(transition.to),
-                                                                color: getStatusTextColor(transition.to),
-                                                                padding: '2px 6px',
-                                                                borderRadius: '3px',
-                                                                fontSize: '11px',
-                                                                fontWeight: '700'
-                                                            }}>
-                                                                {transition.to}
-                                                            </span>
+                                                {(() => {
+                                                    let transitions = WORKFLOW_TRANSITIONS[issue.status] || [];
+                                                    // Fallback for Test issues in 'To Do' (if auto-migration hasn't finished)
+                                                    if (issue.type === 'Test' && issue.status === 'To Do') {
+                                                        transitions = [{ label: 'Executed', to: 'ALL DONE' }, { label: 'Done', to: 'READY' }];
+                                                    }
+
+                                                    if (transitions.length > 0) {
+                                                        return transitions.map((transition, idx) => (
+                                                            <div
+                                                                key={idx}
+                                                                onClick={() => {
+                                                                    updateIssue(issue.id, { status: transition.to });
+                                                                    setShowStatusDropdown(false);
+                                                                }}
+                                                                style={{
+                                                                    padding: '8px 16px',
+                                                                    cursor: 'pointer',
+                                                                    display: 'flex',
+                                                                    justifyContent: 'space-between',
+                                                                    alignItems: 'center',
+                                                                    fontSize: '14px',
+                                                                    color: '#172b4d'
+                                                                }}
+                                                                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
+                                                                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'white')}
+                                                            >
+                                                                <span>{transition.label}</span>
+                                                                <span style={{
+                                                                    backgroundColor: getStatusColor(transition.to),
+                                                                    color: getStatusTextColor(transition.to),
+                                                                    padding: '2px 6px',
+                                                                    borderRadius: '3px',
+                                                                    fontSize: '11px',
+                                                                    fontWeight: '700'
+                                                                }}>
+                                                                    {transition.to}
+                                                                </span>
+                                                            </div>
+                                                        ));
+                                                    }
+                                                    return (
+                                                        <div style={{ padding: '8px 16px', fontSize: '13px', color: '#6b778c', fontStyle: 'italic' }}>
+                                                            No hay transiciones definidas desde {issue.status}
                                                         </div>
-                                                    ))
-                                                ) : (
-                                                    <div style={{ padding: '8px 16px', fontSize: '13px', color: '#6b778c', fontStyle: 'italic' }}>
-                                                        No hay transiciones definidas desde {issue.status}
-                                                    </div>
-                                                )}
+                                                    );
+                                                })()}
 
                                                 {/* Legacy/All Statuses Fallback link (optional) */}
                                                 <div style={{ borderTop: '1px solid #dfe1e6', marginTop: '4px', padding: '8px 0' }}>
@@ -1558,12 +2228,45 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px' }}>AUTOMATION</label>
-                                    <select value={issue.automation || 'None'} onChange={(e) => updateIssue(issue.id, { automation: e.target.value })} style={{ border: 'none', background: 'none', fontSize: '14px', fontWeight: '500', cursor: 'pointer', padding: '4px', borderRadius: '4px' }}>
+                                    <select value={issue.automation || 'None'} onChange={(e) => updateIssue(issue.id, { automation: e.target.value })} style={{ border: 'none', background: 'none', fontSize: '14px', fontWeight: '500', cursor: 'pointer', padding: '4px', borderRadius: '4px', width: '100%' }}>
                                         <option value="None">None</option>
                                         <option value="Manual">Manual</option>
                                         <option value="Automated">Automated</option>
                                     </select>
                                 </div>
+
+                                {issue.type === 'Bug' && (
+                                    <>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px' }}>TIPO DE BUG</label>
+                                            <select value={issue.bugType || 'None'} onChange={(e) => updateIssue(issue.id, { bugType: e.target.value })} style={{ border: 'none', background: 'none', fontSize: '14px', fontWeight: '500', cursor: 'pointer', padding: '4px', borderRadius: '4px', width: '100%' }}>
+                                                <option value="None">None</option>
+                                                <option value="Visual">Visual</option>
+                                                <option value="Funcional">Funcional</option>
+                                                <option value="Performance">Performance</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px' }}>FRECUENCIA</label>
+                                            <select value={issue.frequency || 'None'} onChange={(e) => updateIssue(issue.id, { frequency: e.target.value })} style={{ border: 'none', background: 'none', fontSize: '14px', fontWeight: '500', cursor: 'pointer', padding: '4px', borderRadius: '4px', width: '100%' }}>
+                                                <option value="None">None</option>
+                                                <option value="Siempre">Siempre</option>
+                                                <option value="Ocasionalmente">Ocasionalmente</option>
+                                                <option value="Raramente">Raramente</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px' }}>SEVERIDAD</label>
+                                            <select value={issue.severity || 'None'} onChange={(e) => updateIssue(issue.id, { severity: e.target.value })} style={{ border: 'none', background: 'none', fontSize: '14px', fontWeight: '500', cursor: 'pointer', padding: '4px', borderRadius: '4px', width: '100%' }}>
+                                                <option value="None">None</option>
+                                                <option value="Crítica">Crítica</option>
+                                                <option value="Mayor">Mayor</option>
+                                                <option value="Menor">Menor</option>
+                                                <option value="Trivial">Trivial</option>
+                                            </select>
+                                        </div>
+                                    </>
+                                )}
                                 <div>
                                     <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-subtle)', marginBottom: '8px' }}>LABELS</label>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
@@ -1689,19 +2392,28 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                     <CreateTestModal onClose={() => setShowCreateTestModal(false)} parentIssueKey={issue.key} />
                 )}
 
-                {showCreatePreconditionModal && (
+                {issueModalConfig.open && (
                     <IssueModal
-                        onClose={() => setShowCreatePreconditionModal(false)}
-                        initialType="Precondition"
-                        onIssueCreated={(newIssue) => {
-                            const currentKeys = issue.linkedPreconditionKeys || [];
-                            if (issue.linkedPreconditionKey && !currentKeys.includes(issue.linkedPreconditionKey)) {
-                                currentKeys.unshift(issue.linkedPreconditionKey);
+                        onClose={() => setIssueModalConfig({ ...issueModalConfig, open: false })}
+                        initialType={issueModalConfig.initialType}
+                        initialTitle={issueModalConfig.initialTitle}
+                        initialDescription={issueModalConfig.initialDescription}
+                        initialLinkedIssueKeys={issueModalConfig.initialLinkedIssueKeys}
+                        initialLinkType={issueModalConfig.initialLinkType}
+                        initialExpected={issueModalConfig.initialExpected}
+                        initialActual={issueModalConfig.initialActual}
+                        initialPostCondition={issueModalConfig.initialPostCondition}
+                        onCreated={(newIssue) => {
+                            if (issueModalConfig.initialType === 'Precondition') {
+                                const currentKeys = issue.linkedPreconditionKeys || [];
+                                if (issue.linkedPreconditionKey && !currentKeys.includes(issue.linkedPreconditionKey)) {
+                                    currentKeys.unshift(issue.linkedPreconditionKey);
+                                }
+                                updateIssue(issue.id, {
+                                    linkedPreconditionKeys: [...currentKeys, newIssue.key],
+                                    linkedPreconditionKey: undefined // Migrate legacy to new array
+                                });
                             }
-                            updateIssue(issue.id, {
-                                linkedPreconditionKeys: [...currentKeys, newIssue.key],
-                                linkedPreconditionKey: undefined // Migrate legacy to new array
-                            });
                         }}
                     />
                 )}
@@ -1710,7 +2422,7 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                     <IssueModal
                         onClose={() => setShowCreateTestSetModal(false)}
                         initialType="Test Set"
-                        onIssueCreated={(newSet) => {
+                        onCreated={(newSet) => {
                             updateIssue(issue.id, { linkedSetKey: newSet.key });
                         }}
                     />
@@ -1731,7 +2443,7 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                         }}>
                             <div style={{ padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #dfe1e6' }}>
                                 <div>
-                                    <h2 style={{ fontSize: '20px', fontWeight: '500', color: '#172b4d' }}>Flujo de trabajo de Historia</h2>
+                                    <h2 style={{ fontSize: '20px', fontWeight: '500', color: '#172b4d' }}>Flujo de trabajo de {issue.type}</h2>
                                     <div style={{ display: 'flex', gap: '24px', marginTop: '8px', fontSize: '12px' }}>
                                         <div>
                                             <span style={{ color: '#6b778c', fontWeight: '600' }}>Estado actual</span>
@@ -1757,8 +2469,8 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                                     <X size={24} />
                                 </button>
                             </div>
-                            <div style={{ flex: 1, overflow: 'auto', padding: '24px', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', backgroundColor: '#fafbfc' }}>
-                                <WorkflowDiagram currentStatus={issue.status} />
+                            <div style={{ flex: 1, overflow: 'hidden', padding: '0', display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f5f7' }}>
+                                <WorkflowDiagram issueType={issue.type} />
                             </div>
                             <div style={{ padding: '16px 24px', borderTop: '1px solid #dfe1e6', display: 'flex', justifyContent: 'flex-end' }}>
                                 <button onClick={() => setShowWorkflowModal(false)} style={{ padding: '8px 16px', border: '1px solid #dfe1e6', borderRadius: '4px', background: 'white', cursor: 'pointer', fontWeight: '600', color: '#42526e' }}>Cerrar</button>
@@ -1786,8 +2498,551 @@ export default function IssueDetailModal({ issue, onClose, isFullPage = false }:
                     <IssueModal
                         onClose={() => setShowCreateTestSetModal(false)}
                         initialType="Test Set"
-                        initialLinkedIssueKey={issue.key}
+                        initialLinkedIssueKeys={[issue.key]}
                     />
+                )}
+
+                {/* Issue Modal for creating defects */}
+                {issueModalConfig.open && (
+                    <IssueModal
+                        onClose={() => setIssueModalConfig(prev => ({ ...prev, open: false }))}
+                        initialType={issueModalConfig.initialType}
+                        initialTitle={issueModalConfig.initialTitle}
+                        initialDescription={issueModalConfig.initialDescription}
+                        initialLinkedIssueKeys={issueModalConfig.initialLinkedIssueKeys}
+                        initialLinkType={issueModalConfig.initialLinkType}
+                        onCreated={(newIssue) => {
+                            if (issueModalConfig.stepIdx !== undefined) {
+                                // Logic to link created defect back to the test run results
+                                const newResults = [...currentRunResults];
+                                const currentDefects = newResults[issueModalConfig.stepIdx]?.defects || [];
+                                newResults[issueModalConfig.stepIdx] = {
+                                    ...newResults[issueModalConfig.stepIdx],
+                                    defects: Array.from(new Set([...currentDefects, newIssue.key]))
+                                };
+                                setCurrentRunResults(newResults);
+                            }
+                        }}
+                    />
+                )}
+
+                {/* Xray Test Player Overlay */}
+                {isExecuting && executingTestKey && (
+                    <div style={{
+                        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                        backgroundColor: '#f4f5f7', zIndex: 2000, display: 'flex', flexDirection: 'column'
+                    }}>
+                        {(() => {
+                            const activeTest = issues.find(i => i.key === executingTestKey);
+                            if (!activeTest) return null;
+
+                            return (
+                                <>
+                                    {/* Header */}
+                                    <div style={{ backgroundColor: 'white', borderBottom: '1px solid #dfe1e6', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                {TYPE_ICONS['Test']}
+                                                <span style={{ fontSize: '14px', fontWeight: '700', color: '#6b778c' }}>{activeTest.key}</span>
+                                            </div>
+                                            <h2 style={{ fontSize: '18px', fontWeight: '500', color: '#172b4d', margin: 0 }}>{activeTest.title}</h2>
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#42526e', fontSize: '14px', fontWeight: '600' }}>
+                                                <Calendar size={16} />
+                                                {formatTime(executionTimer)}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <button
+                                                    onClick={() => {
+                                                        setIsExecuting(false);
+                                                        setIsTimerRunning(false);
+                                                    }}
+                                                    style={{ backgroundColor: '#deebff', color: '#0052cc', border: 'none', padding: '8px 16px', borderRadius: '3px', fontWeight: '600', cursor: 'pointer' }}
+                                                >
+                                                    Back to Test Execution
+                                                </button>
+                                                <button
+                                                    style={{ backgroundColor: '#0052cc', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '3px', fontWeight: '600', cursor: 'pointer' }}
+                                                    onClick={() => {
+                                                        // Guardar resultados
+                                                        const finalStatus = currentRunResults.some(r => r.status === 'Fail') ? 'FAIL' :
+                                                            currentRunResults.some(r => r.status === 'Blocked') ? 'BLOCKED' :
+                                                                currentRunResults.every(r => r.status === 'Pass') ? 'PASS' : 'TODO';
+                                                        const now = new Date().toLocaleString();
+                                                        updateTestResult(issue.id, activeTest.key, finalStatus, currentRunResults, executionStartedOn || undefined, now, 'Tester Principal');
+                                                        setIsExecuting(false);
+                                                        setIsTimerRunning(false);
+                                                        setExpandedStepTabs({});
+                                                        setExecutionStartedOn(null);
+                                                        setExecutionFinishedOn(null);
+                                                    }}
+                                                >
+                                                    Save Results
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Sub-Header Metadata */}
+                                    <div style={{ backgroundColor: 'white', borderBottom: '1px solid #dfe1e6', padding: '16px 24px', display: 'grid', gridTemplateColumns: '1fr 2fr 1fr', gap: '40px' }}>
+                                        {/* Execution Status Column */}
+                                        <div>
+                                            <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>Execution Status</div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                {(() => {
+                                                    const finalStatus = currentRunResults.some(r => r.status === 'Fail') ? 'FAIL' :
+                                                        currentRunResults.some(r => r.status === 'Blocked') ? 'BLOCKED' :
+                                                            currentRunResults.every(r => r.status === 'Pass') ? 'PASS' : 'TODO';
+                                                    return (
+                                                        <>
+                                                            <div style={{
+                                                                width: '16px', height: '16px', borderRadius: '2px',
+                                                                backgroundColor: finalStatus === 'PASS' ? '#36b37e' : (finalStatus === 'FAIL' ? '#ff5630' : (finalStatus === 'BLOCKED' ? '#ffab00' : '#a5adba'))
+                                                            }}></div>
+                                                            <span style={{ fontSize: '13px', fontWeight: '700', color: '#172b4d' }}>{finalStatus}</span>
+                                                            <div style={{ marginLeft: '12px', display: 'flex', gap: '4px' }}>
+                                                                <div style={{ width: '12px', height: '12px', backgroundColor: '#36b37e', borderRadius: '2px', opacity: finalStatus === 'PASS' ? 1 : 0.4 }}></div>
+                                                                <div style={{ width: '12px', height: '12px', backgroundColor: '#ffab00', borderRadius: '2px', opacity: finalStatus === 'BLOCKED' ? 1 : 0.4 }}></div>
+                                                                <div style={{ width: '12px', height: '12px', backgroundColor: '#ff5630', borderRadius: '2px', opacity: finalStatus === 'FAIL' ? 1 : 0.4 }}></div>
+                                                            </div>
+                                                        </>
+                                                    );
+                                                })()}
+                                            </div>
+                                        </div>
+
+                                        {/* Times Column */}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                                            <div>
+                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '4px' }}>Started On</div>
+                                                <div style={{ fontSize: '13px', color: '#172b4d' }}>{executionStartedOn || issue.testResults?.[activeTest.key]?.startedOn || '-'}</div>
+                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginTop: '12px', marginBottom: '4px' }}>Finished On</div>
+                                                <div style={{ fontSize: '13px', color: '#172b4d' }}>{executionFinishedOn || issue.testResults?.[activeTest.key]?.timestamp || '-'}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* People Column */}
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' }}>
+                                            <div>
+                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '4px' }}>Assignee</div>
+                                                <div style={{ fontSize: '13px', color: '#0052cc', cursor: 'pointer' }}>{issue.assignee || 'Tester Principal'}</div>
+                                                <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginTop: '12px', marginBottom: '4px' }}>Executed By</div>
+                                                <div style={{ fontSize: '13px', color: '#172b4d' }}>{issue.testResults?.[activeTest.key]?.executedBy || '-'}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Content Area */}
+                                    <div style={{ flex: 1, padding: '24px', overflowY: 'auto' }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                            {(activeTest.testSteps || []).map((step, idx) => (
+                                                <div key={idx} style={{
+                                                    display: 'flex',
+                                                    backgroundColor: 'white',
+                                                    borderRadius: '4px',
+                                                    border: '1px solid #dfe1e6',
+                                                    zIndex: activeDefectDropdownIdx === idx ? 100 : 1,
+                                                    position: 'relative'
+                                                }}>
+                                                    {/* Rank / Index Column */}
+                                                    <div style={{
+                                                        width: '40px',
+                                                        backgroundColor: currentRunResults[idx]?.status === 'Pass' ? '#36b37e' : (currentRunResults[idx]?.status === 'Fail' ? '#ff5630' : (currentRunResults[idx]?.status === 'Blocked' ? '#ffab00' : '#f4f5f7')),
+                                                        display: 'flex',
+                                                        justifyContent: 'center',
+                                                        paddingTop: '16px',
+                                                        fontSize: '14px',
+                                                        fontWeight: '700',
+                                                        color: (currentRunResults[idx]?.status === 'Pass' || currentRunResults[idx]?.status === 'Fail' || currentRunResults[idx]?.status === 'Blocked') ? 'white' : '#42526e',
+                                                        borderRight: '1px solid #dfe1e6',
+                                                        transition: 'background-color 0.2s',
+                                                        borderTopLeftRadius: '3px',
+                                                        borderBottomLeftRadius: '3px'
+                                                    }}>
+                                                        {idx + 1}
+                                                    </div>
+
+                                                    {/* Main Step Content */}
+                                                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                                        {/* Top Half: Action & Expected */}
+                                                        <div style={{ display: 'flex', borderBottom: '1px solid #f4f5f7' }}>
+                                                            <div style={{ flex: 1, padding: '16px', borderRight: '1px solid #f4f5f7' }}>
+                                                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#172b4d', marginBottom: '8px' }}>Action</div>
+                                                                <div style={{ fontSize: '14px', color: '#172b4d' }}>{step.action}</div>
+                                                            </div>
+                                                            <div style={{ flex: 1, padding: '16px' }}>
+                                                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#172b4d', marginBottom: '8px' }}>Expected Result</div>
+                                                                <div style={{ fontSize: '14px', color: '#172b4d' }}>{step.expected}</div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Bottom Half: Controls */}
+                                                        <div style={{
+                                                            display: 'flex',
+                                                            flexDirection: 'column',
+                                                            backgroundColor: '#fafbfc',
+                                                        }}>
+                                                            <div style={{
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                padding: '12px 16px',
+                                                                justifyContent: 'space-between',
+                                                                flexWrap: 'wrap',
+                                                                gap: '24px'
+                                                            }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                                                                    <div
+                                                                        onClick={() => setExpandedStepTabs(prev => ({ ...prev, [idx]: prev[idx] === 'actual' ? null : 'actual' }))}
+                                                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#6b778c', cursor: 'pointer', borderBottom: expandedStepTabs[idx] === 'actual' ? '2px solid #0052cc' : 'none', paddingBottom: '2px' }}
+                                                                    >
+                                                                        <span style={{ fontSize: '12px', color: '#6b778c' }}>Actual Result</span>
+                                                                        <ChevronDown size={14} style={{ transform: expandedStepTabs[idx] === 'actual' ? 'rotate(180deg)' : 'none' }} />
+                                                                    </div>
+                                                                    <div
+                                                                        onClick={() => setExpandedStepTabs(prev => ({ ...prev, [idx]: prev[idx] === 'comment' ? null : 'comment' }))}
+                                                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#6b778c', cursor: 'pointer', borderBottom: expandedStepTabs[idx] === 'comment' ? '2px solid #0052cc' : 'none', paddingBottom: '2px' }}
+                                                                    >
+                                                                        <span style={{ fontSize: '12px', color: '#6b778c' }}>Comment</span>
+                                                                        <Pencil size={12} />
+                                                                    </div>
+                                                                    <div
+                                                                        style={{ position: 'relative' }}
+                                                                    >
+                                                                        <div
+                                                                            onClick={() => setActiveDefectDropdownIdx(activeDefectDropdownIdx === idx ? null : idx)}
+                                                                            style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#6b778c', cursor: 'pointer', borderBottom: expandedStepTabs[idx] === 'defects' ? '2px solid #0052cc' : 'none', paddingBottom: '2px' }}
+                                                                        >
+                                                                            <span style={{ fontSize: '12px', color: '#6b778c' }}>Defects</span>
+                                                                            <PlusCircle size={14} color="#0052cc" />
+                                                                        </div>
+                                                                        {activeDefectDropdownIdx === idx && (
+                                                                            <div style={{
+                                                                                position: 'absolute',
+                                                                                top: '100%',
+                                                                                left: 0,
+                                                                                backgroundColor: 'white',
+                                                                                boxShadow: '0 4px 8px -2px rgba(9, 30, 66, 0.25), 0 0 1px rgba(9, 30, 66, 0.31)',
+                                                                                borderRadius: '3px',
+                                                                                padding: '4px 0',
+                                                                                zIndex: 2100,
+                                                                                minWidth: '160px',
+                                                                                marginTop: '4px'
+                                                                            }}>
+                                                                                {[
+                                                                                    {
+                                                                                        label: 'Create Defect',
+                                                                                        action: () => {
+                                                                                            const currentStep = activeTest.testSteps?.[idx];
+                                                                                            const result = currentRunResults[idx];
+                                                                                            const bugDetails = result?.actualResult || result?.comment || '';
+
+                                                                                            const linkedStory = issues.find(i =>
+                                                                                                i.type === 'Story' && (
+                                                                                                    (i.links || []).some(l => l.targetKey === issue.key) ||
+                                                                                                    (issue.links || []).some(l => l.targetKey === i.key)
+                                                                                                )
+                                                                                            );
+                                                                                            const linkedTestSet = issues.find(i =>
+                                                                                                i.type === 'Test Set' && (
+                                                                                                    (i.links || []).some(l => l.targetKey === issue.key) ||
+                                                                                                    (issue.links || []).some(l => l.targetKey === i.key)
+                                                                                                )
+                                                                                            );
+
+                                                                                            const parentKeys = [];
+                                                                                            if (issue.type === 'Story') parentKeys.push(issue.key);
+                                                                                            else if (linkedStory) parentKeys.push(linkedStory.key);
+
+                                                                                            if (linkedTestSet) parentKeys.push(linkedTestSet.key);
+
+                                                                                            // Si no encontró ninguno por vínculo, al menos vincular al issue actual (si es HU o TS)
+                                                                                            if (parentKeys.length === 0) parentKeys.push(issue.key);
+
+                                                                                            const bugDescriptionTable = `|| Action || Expected Result || Actual Result ||\n| ${currentStep?.action || 'N/A'} | ${currentStep?.expected || 'N/A'} | ${bugDetails || 'N/A'} |`;
+
+                                                                                            setIssueModalConfig({
+                                                                                                open: true,
+                                                                                                initialType: 'Bug',
+                                                                                                initialTitle: '',
+                                                                                                initialDescription: bugDescriptionTable,
+                                                                                                initialActual: bugDetails,
+                                                                                                initialExpected: currentStep?.expected || 'None',
+                                                                                                initialLinkedIssueKeys: parentKeys,
+                                                                                                initialLinkType: 'blocks',
+                                                                                                stepIdx: idx
+                                                                                            });
+                                                                                        }
+                                                                                    },
+                                                                                    { label: 'Create Sub-Defect', action: () => console.log('Create Sub-Defect') },
+                                                                                    { label: 'Add Defects', action: () => console.log('Add Defects') }
+                                                                                ].map((opt, i) => (
+                                                                                    <div
+                                                                                        key={i}
+                                                                                        onClick={() => {
+                                                                                            opt.action();
+                                                                                            setActiveDefectDropdownIdx(null);
+                                                                                        }}
+                                                                                        style={{
+                                                                                            padding: '8px 12px',
+                                                                                            fontSize: '14px',
+                                                                                            color: '#172b4d',
+                                                                                            cursor: 'pointer',
+                                                                                            transition: 'background-color 0.1s'
+                                                                                        }}
+                                                                                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4f5f7')}
+                                                                                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                                                                                    >
+                                                                                        {opt.label}
+                                                                                    </div>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                    <div
+                                                                        onClick={() => setExpandedStepTabs(prev => ({ ...prev, [idx]: prev[idx] === 'evidence' ? null : 'evidence' }))}
+                                                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#6b778c', cursor: 'pointer', borderBottom: expandedStepTabs[idx] === 'evidence' ? '2px solid #0052cc' : 'none', paddingBottom: '2px' }}
+                                                                    >
+                                                                        <span style={{ fontSize: '12px', color: '#6b778c' }}>Evidence</span>
+                                                                        <PlusCircle size={14} color="#0052cc" />
+                                                                    </div>
+                                                                </div>
+
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                                        <span style={{ fontSize: '12px', fontWeight: '700', color: '#172b4d' }}>Step State</span>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#dfe1e6', padding: '2px 8px', borderRadius: '3px' }}>
+                                                                            <div style={{ width: '12px', height: '12px', backgroundColor: currentRunResults[idx]?.status === 'Pass' ? '#36b37e' : (currentRunResults[idx]?.status === 'Fail' ? '#ff5630' : (currentRunResults[idx]?.status === 'Blocked' ? '#ffab00' : '#42526e')), borderRadius: '2px' }}></div>
+                                                                            <span style={{ fontSize: '11px', fontWeight: '700', color: '#42526e' }}>{currentRunResults[idx]?.status || 'TODO'}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const newResults = [...currentRunResults];
+                                                                                newResults[idx] = { ...newResults[idx], status: 'Pass' };
+                                                                                setCurrentRunResults(newResults);
+                                                                            }}
+                                                                            title="Mark as PASS"
+                                                                            style={{ width: '24px', height: '24px', borderRadius: '3px', border: 'none', backgroundColor: currentRunResults[idx]?.status === 'Pass' ? '#36b37e' : '#ebecf0', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                                        >
+                                                                            <div style={{ width: '12px', height: '12px', backgroundColor: '#36b37e', borderRadius: '2px' }}></div>
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const newResults = [...currentRunResults];
+                                                                                newResults[idx] = { ...newResults[idx], status: 'Blocked' };
+                                                                                setCurrentRunResults(newResults);
+                                                                            }}
+                                                                            title="Mark as BLOCKED"
+                                                                            style={{ width: '24px', height: '24px', borderRadius: '3px', border: 'none', backgroundColor: currentRunResults[idx]?.status === 'Blocked' ? '#ffab00' : '#ebecf0', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                                        >
+                                                                            <div style={{ width: '12px', height: '12px', backgroundColor: '#ffab00', borderRadius: '2px' }}></div>
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const newResults = [...currentRunResults];
+                                                                                newResults[idx] = { ...newResults[idx], status: 'Fail' };
+                                                                                setCurrentRunResults(newResults);
+                                                                            }}
+                                                                            title="Mark as FAIL"
+                                                                            style={{ width: '24px', height: '24px', borderRadius: '3px', border: 'none', backgroundColor: currentRunResults[idx]?.status === 'Fail' ? '#ff5630' : '#ebecf0', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                                        >
+                                                                            <div style={{ width: '12px', height: '12px', backgroundColor: '#ff5630', borderRadius: '2px' }}></div>
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Expandable Sections */}
+                                                            {expandedStepTabs[idx] === 'actual' && (
+                                                                <div style={{ padding: '0 16px 16px 16px' }}>
+                                                                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>ACTUAL RESULT</div>
+                                                                    <textarea
+                                                                        value={currentRunResults[idx]?.actualResult || ''}
+                                                                        onChange={(e) => {
+                                                                            const newResults = [...currentRunResults];
+                                                                            newResults[idx] = { ...newResults[idx], actualResult: e.target.value };
+                                                                            setCurrentRunResults(newResults);
+                                                                        }}
+                                                                        placeholder="Describe the output observed..."
+                                                                        style={{ width: '100%', minHeight: '80px', padding: '8px', border: '1px solid #dfe1e6', borderRadius: '3px', fontSize: '13px' }}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                            {expandedStepTabs[idx] === 'comment' && (
+                                                                <div style={{ padding: '0 16px 16px 16px' }}>
+                                                                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>COMMENT</div>
+                                                                    <textarea
+                                                                        value={currentRunResults[idx]?.comment || ''}
+                                                                        onChange={(e) => {
+                                                                            const newResults = [...currentRunResults];
+                                                                            newResults[idx] = { ...newResults[idx], comment: e.target.value };
+                                                                            setCurrentRunResults(newResults);
+                                                                        }}
+                                                                        placeholder="Add any internal notes..."
+                                                                        style={{ width: '100%', minHeight: '80px', padding: '8px', border: '1px solid #dfe1e6', borderRadius: '3px', fontSize: '13px' }}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                            {expandedStepTabs[idx] === 'defects' && (
+                                                                <div style={{ padding: '0 16px 16px 16px' }}>
+                                                                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>DEFECTS</div>
+                                                                    <div style={{ border: '1px dashed #dfe1e6', borderRadius: '3px', padding: '12px', textAlign: 'center' }}>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const currentStep = activeTest.testSteps?.[idx];
+                                                                                const result = currentRunResults[idx];
+                                                                                const bugDetails = result?.actualResult || result?.comment || '';
+
+                                                                                const linkedStory = issues.find(i =>
+                                                                                    i.type === 'Story' && (
+                                                                                        (i.links || []).some(l => l.targetKey === issue.key) ||
+                                                                                        (issue.links || []).some(l => l.targetKey === i.key)
+                                                                                    )
+                                                                                );
+                                                                                const linkedTestSet = issues.find(i =>
+                                                                                    i.type === 'Test Set' && (
+                                                                                        (i.links || []).some(l => l.targetKey === issue.key) ||
+                                                                                        (issue.links || []).some(l => l.targetKey === i.key)
+                                                                                    )
+                                                                                );
+
+                                                                                const parentKeys = [];
+                                                                                if (issue.type === 'Story') parentKeys.push(issue.key);
+                                                                                else if (linkedStory) parentKeys.push(linkedStory.key);
+
+                                                                                if (linkedTestSet) parentKeys.push(linkedTestSet.key);
+
+                                                                                if (parentKeys.length === 0) parentKeys.push(issue.key);
+
+                                                                                const bugDescriptionTable = `|| Action || Expected Result || Actual Result ||\n| ${currentStep?.action || 'N/A'} | ${currentStep?.expected || 'N/A'} | ${bugDetails || 'N/A'} |`;
+
+                                                                                setIssueModalConfig({
+                                                                                    open: true,
+                                                                                    initialType: 'Bug',
+                                                                                    initialTitle: '',
+                                                                                    initialDescription: bugDescriptionTable,
+                                                                                    initialActual: bugDetails,
+                                                                                    initialExpected: currentStep?.expected || 'None',
+                                                                                    initialLinkedIssueKeys: parentKeys,
+                                                                                    initialLinkType: 'blocks',
+                                                                                    stepIdx: idx
+                                                                                });
+                                                                            }}
+                                                                            style={{ backgroundColor: '#deebff', color: '#0052cc', border: 'none', padding: '4px 8px', borderRadius: '3px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
+                                                                            Create Bug
+                                                                        </button>
+                                                                        <div style={{ fontSize: '11px', color: '#6b778c', marginTop: '8px' }}>No defects linked to this step yet.</div>
+                                                                    </div>
+                                                                    {expandedStepTabs[idx] === 'defects' && (
+                                                                        <div style={{ marginTop: '12px' }}>
+                                                                            <div style={{ fontSize: '12px', fontWeight: '700', color: '#6b778c', marginBottom: '8px', textTransform: 'uppercase' }}>Defectos Vinculados</div>
+                                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                                                                {currentRunResults[idx]?.defects && currentRunResults[idx].defects!.length > 0 ? (
+                                                                                    currentRunResults[idx].defects!.map(key => (
+                                                                                        <div key={key} style={{
+                                                                                            backgroundColor: '#ffebe6',
+                                                                                            color: '#bf2600',
+                                                                                            padding: '4px 8px',
+                                                                                            borderRadius: '3px',
+                                                                                            fontSize: '12px',
+                                                                                            fontWeight: '700',
+                                                                                            display: 'flex',
+                                                                                            alignItems: 'center',
+                                                                                            gap: '4px',
+                                                                                            border: '1px solid #ffbdad'
+                                                                                        }}>
+                                                                                            <LadybugIcon size={12} />
+                                                                                            {key}
+                                                                                        </div>
+                                                                                    ))
+                                                                                ) : (
+                                                                                    <div style={{ fontSize: '13px', color: '#6b778c', fontStyle: 'italic' }}>No hay defectos vinculados a este paso.</div>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                            {expandedStepTabs[idx] === 'evidence' && (
+                                                                <div style={{ padding: '0 16px 16px 16px' }}>
+                                                                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#6b778c', marginBottom: '8px' }}>EVIDENCE</div>
+
+                                                                    {/* Evidence List */}
+                                                                    {currentRunResults[idx]?.evidence && currentRunResults[idx].evidence!.length > 0 && (
+                                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                                                                            {currentRunResults[idx].evidence!.map((file, fIdx) => (
+                                                                                <div key={fIdx} style={{
+                                                                                    display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 8px',
+                                                                                    backgroundColor: '#f4f5f7', border: '1px solid #dfe1e6', borderRadius: '3px',
+                                                                                    fontSize: '12px', color: '#172b4d'
+                                                                                }}>
+                                                                                    <Paperclip size={12} />
+                                                                                    <span>{file}</span>
+                                                                                    <X
+                                                                                        size={14}
+                                                                                        style={{ cursor: 'pointer', color: '#6b778c' }}
+                                                                                        onClick={() => {
+                                                                                            const newResults = [...currentRunResults];
+                                                                                            newResults[idx] = {
+                                                                                                ...newResults[idx],
+                                                                                                evidence: newResults[idx].evidence!.filter((_, i) => i !== fIdx)
+                                                                                            };
+                                                                                            setCurrentRunResults(newResults);
+                                                                                        }}
+                                                                                    />
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+
+                                                                    <label style={{ cursor: 'pointer' }}>
+                                                                        <input
+                                                                            type="file"
+                                                                            multiple
+                                                                            accept="image/png, image/jpeg, image/jpg"
+                                                                            style={{ display: 'none' }}
+                                                                            onChange={(e) => {
+                                                                                if (e.target.files) {
+                                                                                    const files = Array.from(e.target.files).map(f => f.name);
+                                                                                    const newResults = [...currentRunResults];
+                                                                                    const currentEvidence = newResults[idx]?.evidence || [];
+                                                                                    newResults[idx] = { ...newResults[idx], evidence: [...currentEvidence, ...files] };
+                                                                                    setCurrentRunResults(newResults);
+                                                                                }
+                                                                            }}
+                                                                        />
+                                                                        <div style={{ border: '2px dashed #dfe1e6', borderRadius: '3px', padding: '24px', textAlign: 'center', backgroundColor: 'white', transition: 'border-color 0.2s' }}>
+                                                                            <Paperclip size={24} color="#6b778c" style={{ marginBottom: '8px' }} />
+                                                                            <div style={{ fontSize: '13px', color: '#172b4d' }}>Drop files, or click to browse</div>
+                                                                            <div style={{ fontSize: '11px', color: '#6b778c', marginBottom: '12px' }}>Maximum 10 MB per file</div>
+                                                                            <div style={{
+                                                                                display: 'inline-block',
+                                                                                backgroundColor: '#ffffff',
+                                                                                border: '1px solid #dfe1e6',
+                                                                                padding: '6px 12px',
+                                                                                borderRadius: '3px',
+                                                                                fontSize: '12px',
+                                                                                fontWeight: '600',
+                                                                                color: '#42526e'
+                                                                            }}>
+                                                                                Upload Evidence
+                                                                            </div>
+                                                                        </div>
+                                                                    </label>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </>
+                            );
+                        })()}
+                    </div>
                 )}
                 {showCreateExecutionModal.open && (
                     <CreateExecutionModal

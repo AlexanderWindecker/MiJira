@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 // Types
 export type IssueType = 'Epic' | 'Feature' | 'Story' | 'Bug' | 'Test' | 'Test Set' | 'Test Execution' | 'Precondition';
-export type IssueStatus = 'Test to Automated' | 'Open Bugs' | 'Work in Progress' | 'Ready' | 'Done' | 'Rejected' | 'New' | 'To Do' | 'In Progress' | 'In Review' | 'Resolved' | 'Verified' | 'Closed' | 'BACKLOG' | 'REFINEMENT' | 'TAREAS POR HACER' | 'EN CURSO' | 'READY FOR QA' | 'IN TEST' | 'QA APPROVED' | 'FINALIZADA';
+export type IssueStatus = 'Test to Automated' | 'Open Bugs' | 'Work in Progress' | 'Ready' | 'Done' | 'Rejected' | 'New' | 'NEW' | 'To Do' | 'In Progress' | 'In Review' | 'Resolved' | 'Verified' | 'Closed' | 'BACKLOG' | 'REFINEMENT' | 'TAREAS POR HACER' | 'EN CURSO' | 'READY FOR QA' | 'IN TEST' | 'QA APPROVED' | 'FINALIZADA' | 'IN PROGRESS' | 'ALL DONE' | 'READY';
 
 export interface Issue {
     id: string;
@@ -31,6 +31,13 @@ export interface Issue {
     automation?: string;
     estimation?: string;
     validations?: string;
+    bugType?: string;
+    frequency?: string;
+    severity?: string;
+    expectedResultObserved?: string;
+    actualResultObserved?: string;
+    postConditionsObserved?: string;
+    testResults?: Record<string, { status: string; comment?: string; executedBy?: string; timestamp?: string; startedOn?: string; finishedOn?: string; stepResults?: any[] }>;
     createdAt: string;
 }
 
@@ -46,11 +53,17 @@ export interface TestCase {
 export interface TestExecution {
     id: string;
     testCaseId: string;
-    status: 'Pass' | 'Fail' | 'Blocked' | 'N/A';
+    status: 'Pass' | 'Fail' | 'Blocked' | 'N/A' | 'TODO';
     executor: string;
     timestamp: string;
     notes: string;
-    stepResults?: { status: 'Pass' | 'Fail' | 'Blocked' | 'N/A'; comment?: string }[];
+    stepResults?: {
+        status: 'Pass' | 'Fail' | 'Blocked' | 'N/A' | 'TODO';
+        comment?: string;
+        actualResult?: string;
+        evidence?: string[];
+        defects?: string[];
+    }[];
 }
 
 interface JiraContextType {
@@ -65,6 +78,7 @@ interface JiraContextType {
     recordExecution: (exec: Omit<TestExecution, 'id' | 'timestamp'>) => void;
     linkIssue: (sourceId: string, targetKey: string, type: string) => void;
     unlinkIssue: (sourceId: string, targetKey: string) => void;
+    updateTestResult: (txId: string, testKey: string, status: string, stepResults?: any[], startedOn?: string, finishedOn?: string, executedBy?: string) => void;
     deleteIssue: (id: string) => void;
 }
 
@@ -165,6 +179,29 @@ export function JiraProvider({ children }: { children: React.ReactNode }) {
         }));
     };
 
+    const updateTestResult = (txId: string, testKey: string, status: string, stepResults?: any[], startedOn?: string, finishedOn?: string, executedBy?: string) => {
+        setIssues(prev => prev.map(issue => {
+            if (issue.id === txId) {
+                const results = issue.testResults || {};
+                return {
+                    ...issue,
+                    testResults: {
+                        ...results,
+                        [testKey]: {
+                            status,
+                            executedBy: executedBy || 'Tester Principal',
+                            timestamp: finishedOn || new Date().toISOString(),
+                            startedOn: startedOn,
+                            finishedOn: finishedOn,
+                            stepResults: stepResults || []
+                        }
+                    }
+                };
+            }
+            return issue;
+        }));
+    };
+
     const deleteIssue = (id: string) => {
         setIssues(prev => prev.filter(issue => issue.id !== id));
     };
@@ -176,7 +213,7 @@ export function JiraProvider({ children }: { children: React.ReactNode }) {
             issues, testCases, executions, users,
             addIssue, updateIssueStatus, updateIssue,
             addTestCase, recordExecution, linkIssue,
-            unlinkIssue, deleteIssue
+            unlinkIssue, updateTestResult, deleteIssue
         }}>
             {children}
         </JiraContext.Provider>
